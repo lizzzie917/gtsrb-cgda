@@ -1,3 +1,4 @@
+git commit -m "Add caching functionality for GTSRB images" 
 """Decode + resize every GTSRB image once, save to disk, and serve from RAM."""
 from pathlib import Path
 
