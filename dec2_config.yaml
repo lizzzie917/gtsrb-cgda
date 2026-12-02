@@ -1,0 +1,17 @@
+data_root: data
+img_size: 64
+num_classes: 43
+split_seed: 42          # same split as before (results/split_seed42.json is only read)
+n_splits: 5
+seeds: [42, 123, 2026]
+
+batch_size: 64
+epochs: 12              # was 25; training loss is ~0 by epoch 10
+lr: 0.0001
+weight_decay: 0.0001
+num_workers: 2
+
+split_file: results/split_seed42.json
+cache_file: data/dec2_cache_64.npz   # data/ is gitignored
+metrics_dir: results/dec2_metrics
+checkpoint_dir: checkpoints
