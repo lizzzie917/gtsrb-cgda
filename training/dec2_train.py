@@ -12,20 +12,30 @@ from torch.utils.data import DataLoader
 from tqdm import tqdm
 
 from augmentation.basic import get_eval_transform, get_train_transform
+from augmentation.dec2_cgda import budget_matched_p, build_transform_with_prob, load_dec2_probs
 from data_utils.dec2_cache import CachedGTSRBDataset, load_or_build_cache
 from data_utils.gtsrb import load_samples, track_aware_split
 from evaluation.metrics import compute_metrics, predict
 from models.resnet18 import build_resnet18
 from utils import get_device, load_config, save_json, set_seed
 
-EXP_NAMES = {"E1": "E1_baseline"}  # E2/E3 are added in step 2
+EXP_NAMES = {"E1": "E1_baseline", "E2": "E2_uniform", "E3": "E3_static_cgda"}
 
 
-def get_train_transforms(exp: str, cfg: dict):
+def get_train_transforms(exp: str, cfg: dict, train_targets):
     """Returns (transform, class_transforms, extra_json_fields) for the regime."""
+    size = cfg["img_size"]
     if exp == "E1":
-        return get_train_transform(cfg["img_size"]), None, {}
-    raise ValueError(f"Unknown experiment {exp}")
+        return get_train_transform(size), None, {}
+    probs = load_dec2_probs()
+    if exp == "E2":
+        p_bar = budget_matched_p(probs, train_targets)
+        print(f"Budget-matched uniform p = {p_bar:.4f}")
+        return build_transform_with_prob(p_bar, size), None, {"uniform_prob": p_bar}
+    # E3: per-class transforms
+    print("Boosted classes:", [int(c) for c in np.where(probs > probs.min())[0]])
+    class_tf = {c: build_transform_with_prob(float(p), size) for c, p in enumerate(probs)}
+    return None, class_tf, {"class_probs": {str(c): float(p) for c, p in enumerate(probs)}}
 
 
 def main():
@@ -52,7 +62,7 @@ def main():
     train_imgs, test_imgs = load_or_build_cache(all_train, test_samples, cfg["cache_file"], cfg["img_size"])
     labels = np.array([y for _, y in all_train])
 
-    transform, class_transforms, extra = get_train_transforms(args.exp, cfg)
+    transform, class_transforms, extra = get_train_transforms(args.exp, cfg, labels[tr_idx])
     eval_tf = get_eval_transform(cfg["img_size"])
     train_ds = CachedGTSRBDataset(train_imgs[tr_idx], labels[tr_idx], transform, class_transforms)
     val_ds = CachedGTSRBDataset(train_imgs[va_idx], labels[va_idx], eval_tf)
